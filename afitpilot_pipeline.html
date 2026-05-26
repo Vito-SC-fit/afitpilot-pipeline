@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Afitpilot — Coach Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0f0f0f;--paper:#f7f4ef;--surface:#fff;--muted:#6b6560;--faint:#e8e4dd;
+  --accent:#c8522a;--accent-bg:#f5ede8;--accent-text:#7a2e11;
+  --success:#2d6a4f;--success-bg:#e8f4ee;--success-text:#1a4530;
+  --warn:#854f0b;--warn-bg:#faeeda;--warn-text:#633806;
+  --info:#185fa5;--info-bg:#e6f1fb;--info-text:#0c447c;
+  --danger:#a32d2d;--danger-bg:#fcebeb;--danger-text:#791f1f;
+  --border:rgba(15,15,15,0.1);--radius:6px;--radius-lg:12px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
+ 
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:8px}
+.brand-mark{width:26px;height:26px;background:var(--ink);border-radius:4px;display:flex;align-items:center;justify-content:center}
+.brand-mark span{font-family:'DM Serif Display',serif;color:var(--paper);font-size:13px}
+.brand-name{font-family:'DM Serif Display',serif;font-size:16px;letter-spacing:-0.02em}
+.topbar-right{display:flex;align-items:center;gap:8px}
+.btn-sm{padding:5px 12px;font-size:12px;font-family:'DM Mono',monospace;border:1px solid var(--border);border-radius:var(--radius);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.btn-sm:hover{color:var(--ink);border-color:var(--ink)}
+.btn-primary-sm{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn-primary-sm:hover{opacity:.85}
+ 
+.tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem}
+.tab{padding:10px 14px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--ink);border-bottom-color:var(--ink)}
+ 
+.page{display:none;padding:1.5rem;max-width:900px;margin:0 auto}
+.page.active{display:block}
+ 
+.stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:1.5rem}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;text-align:center}
+.stat-num{font-size:22px;font-weight:500;line-height:1.2}
+.stat-label{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:2px}
+.stat-card.s-warm .stat-num{color:var(--info)}
+.stat-card.s-dm .stat-num{color:var(--warn)}
+.stat-card.s-replied .stat-num{color:var(--accent)}
+.stat-card.s-call .stat-num{color:var(--success)}
+.stat-card.s-done .stat-num{color:#533ab7}
+.stat-card.s-fu .stat-num{color:var(--danger)}
+ 
+.pipeline-cols{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:1.5rem}
+.pipeline-col{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;min-height:200px}
+.col-header{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.col-title{font-size:11px;font-weight:500;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em}
+.col-count{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
+.col-body{padding:8px}
+ 
+.coach-pill{background:var(--paper);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin-bottom:6px;cursor:pointer;transition:all .15s}
+.coach-pill:hover{border-color:rgba(15,15,15,.25);background:var(--surface)}
+.pill-name{font-size:12px;font-weight:500;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill-handle{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill-due{font-size:10px;font-family:'DM Mono',monospace;margin-top:4px;padding:2px 6px;border-radius:10px;display:inline-block}
+.pill-due.overdue{background:var(--danger-bg);color:var(--danger-text)}
+.pill-due.today{background:var(--warn-bg);color:var(--warn-text)}
+.pill-due.upcoming{background:var(--info-bg);color:var(--info-text)}
+.pill-due.none{background:var(--faint);color:var(--muted)}
+ 
+.today-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1.25rem}
+.section-title{font-size:13px;font-weight:500;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.action-card{border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper)}
+.action-info{flex:1;min-width:0}
+.action-name{font-size:13px;font-weight:500}
+.action-detail{font-size:12px;color:var(--muted);margin-top:2px;font-family:'DM Mono',monospace}
+.action-badge{font-size:11px;padding:3px 8px;border-radius:10px;font-family:'DM Mono',monospace;white-space:nowrap;flex-shrink:0}
+.badge-warmup{background:var(--info-bg);color:var(--info-text)}
+.badge-dm{background:var(--warn-bg);color:var(--warn-text)}
+.badge-followup{background:var(--accent-bg);color:var(--accent-text)}
+.badge-call{background:var(--success-bg);color:var(--success-text)}
+.badge-overdue{background:var(--danger-bg);color:var(--danger-text)}
+ 
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+.modal-backdrop.show{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);width:540px;max-width:95vw;max-height:90vh;overflow-y:auto;padding:1.5rem}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.modal-title{font-size:16px;font-weight:500}
+.modal-close{background:none;border:none;cursor:pointer;color:var(--muted);font-size:20px;line-height:1;padding:2px}
+.modal-close:hover{color:var(--ink)}
+.modal-section{margin-bottom:1rem}
+.modal-label{font-size:11px;font-weight:500;color:var(--muted);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.modal-value{font-size:13px;color:var(--ink)}
+.stage-select{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.stage-btn{padding:5px 10px;font-size:11px;font-family:'DM Mono',monospace;border:1px solid var(--border);border-radius:var(--radius);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.stage-btn:hover{border-color:var(--ink);color:var(--ink)}
+.stage-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+ 
+.field{margin-bottom:12px}
+label{display:block;font-size:11px;font-weight:500;color:var(--muted);font-family:'DM Mono',monospace;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+input,select,textarea{width:100%;padding:8px 10px;font-size:13px;font-family:'DM Sans',sans-serif;background:var(--paper);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius);outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);background:var(--surface)}
+textarea{resize:vertical;min-height:60px;line-height:1.5}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ 
+.btn-full{width:100%;padding:10px;font-size:14px;font-weight:500;font-family:'DM Sans',sans-serif;border:none;border-radius:var(--radius);cursor:pointer;background:var(--ink);color:var(--paper);transition:opacity .15s;margin-top:4px}
+.btn-full:hover{opacity:.85}
+.btn-danger-outline{background:none;border:1px solid var(--border);color:var(--danger);width:100%;padding:8px;font-size:13px;font-family:'DM Sans',sans-serif;border-radius:var(--radius);cursor:pointer;margin-top:6px}
+.btn-danger-outline:hover{border-color:var(--danger);background:var(--danger-bg)}
+ 
+.timeline{border-left:2px solid var(--faint);padding-left:14px;margin-top:8px}
+.tl-item{position:relative;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.tl-item::before{content:'';position:absolute;left:-19px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--faint);border:2px solid var(--surface)}
+.tl-item.done::before{background:var(--success)}
+.tl-item.active-tl::before{background:var(--accent)}
+.tl-date{font-family:'DM Mono',monospace;font-size:11px}
+ 
+.findings-page .finding-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem;margin-bottom:10px}
+.finding-text{font-size:14px;line-height:1.6;color:var(--ink)}
+.finding-meta{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:6px}
+ 
+.empty-col{padding:12px;text-align:center;color:var(--muted);font-size:11px;font-family:'DM Mono',monospace}
+ 
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+ 
+@media(max-width:700px){
+  .pipeline-cols{grid-template-columns:1fr 1fr}
+  .stats-row{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+ 
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><span>A</span></div>
+    <span class="brand-name">Afitpilot</span>
+  </div>
+  <div class="topbar-right">
+    <button class="btn-sm" onclick="exportCSV()">Export CSV</button>
+    <button class="btn-sm btn-primary-sm" onclick="openAddModal()">+ Add coach</button>
+  </div>
+</div>
+ 
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('today')">Today</div>
+  <div class="tab" onclick="switchTab('pipeline')">Pipeline</div>
+  <div class="tab" onclick="switchTab('findings')">Research bank</div>
+</div>
+ 
+<!-- TODAY PAGE -->
+<div class="page active" id="page-today">
+  <div style="height:1rem"></div>
+  <div class="stats-row" id="stats-row"></div>
+  <div class="today-section">
+    <div class="section-title">Actions due today <span id="today-count" style="font-size:12px;color:var(--muted);font-family:'DM Mono',monospace"></span></div>
+    <div id="today-list"></div>
+  </div>
+  <div class="today-section">
+    <div class="section-title">All coaches — recent activity</div>
+    <div id="recent-list"></div>
+  </div>
+</div>
+ 
+<!-- PIPELINE PAGE -->
+<div class="page" id="page-pipeline">
+  <div style="height:1rem"></div>
+  <div class="pipeline-cols" id="pipeline-cols"></div>
+</div>
+ 
+<!-- FINDINGS PAGE -->
+<div class="page findings-page" id="page-findings">
+  <div style="height:1rem"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+    <div style="font-size:15px;font-weight:500">Research findings</div>
+    <button class="btn-sm btn-primary-sm" onclick="openFindingModal()">+ Add finding</button>
+  </div>
+  <div id="findings-list"></div>
+</div>
+ 
+<!-- ADD/EDIT COACH MODAL -->
+<div class="modal-backdrop" id="coach-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add a coach</span>
+      <button class="modal-close" onclick="closeModal('coach-modal')">✕</button>
+    </div>
+    <div class="row2">
+      <div class="field"><label>First name</label><input id="f-name" placeholder="e.g. Laura"></div>
+      <div class="field"><label>IG handle</label><input id="f-handle" placeholder="@username"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Followers</label><input id="f-followers" placeholder="e.g. 12.4K"></div>
+      <div class="field"><label>Language</label>
+        <select id="f-lang"><option value="">Select...</option><option>French</option><option>Dutch</option><option>English</option><option>French/English</option><option>Dutch/English</option><option>Other</option></select>
+      </div>
+    </div>
+    <div class="field"><label>Type / Role</label><input id="f-type" placeholder="e.g. PT / S&C Coach"></div>
+    <div class="field"><label>Niche / Angle</label><input id="f-niche" placeholder="e.g. Busy moms, fat loss..."></div>
+    <div class="field"><label>Stage</label>
+      <div class="stage-select" id="stage-select">
+        <button class="stage-btn active" data-stage="discovered" onclick="setStage('discovered',this)">Discovered</button>
+        <button class="stage-btn" data-stage="warming" onclick="setStage('warming',this)">Warming up</button>
+        <button class="stage-btn" data-stage="dm_sent" onclick="setStage('dm_sent',this)">DM sent</button>
+        <button class="stage-btn" data-stage="replied" onclick="setStage('replied',this)">Replied</button>
+        <button class="stage-btn" data-stage="call_booked" onclick="setStage('call_booked',this)">Call booked</button>
+        <button class="stage-btn" data-stage="call_done" onclick="setStage('call_done',this)">Call done</button>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>DM sent date</label><input type="date" id="f-dm-date"></div>
+      <div class="field"><label>Call date</label><input type="date" id="f-call-date"></div>
+    </div>
+    <div class="field"><label>DM / notes</label><textarea id="f-notes" placeholder="Paste DM or any notes..."></textarea></div>
+    <div class="field"><label>Call notes</label><textarea id="f-call-notes" placeholder="What surprised you, what confirmed, next question..."></textarea></div>
+    <button class="btn-full" id="save-btn" onclick="saveCoach()">Save coach</button>
+    <button class="btn-danger-outline" id="delete-btn" style="display:none" onclick="deleteCoach()">Delete coach</button>
+  </div>
+</div>
+ 
+<!-- FINDING MODAL -->
+<div class="modal-backdrop" id="finding-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add a finding</span>
+      <button class="modal-close" onclick="closeModal('finding-modal')">✕</button>
+    </div>
+    <div class="field"><label>Finding</label><textarea id="fi-text" placeholder="What surprised you? What pattern did you notice? What confirmed a hypothesis?" style="min-height:100px"></textarea></div>
+    <div class="row2">
+      <div class="field"><label>From coach</label><input id="fi-coach" placeholder="Coach name or handle"></div>
+      <div class="field"><label>Category</label>
+        <select id="fi-cat"><option>Operations</option><option>Client retention</option><option>Programming</option><option>Business model</option><option>Mindset</option><option>Other</option></select>
+      </div>
+    </div>
+    <button class="btn-full" onclick="saveFinding()">Save finding</button>
+  </div>
+</div>
+ 
+<script>
+const STAGES = [
+  { key:'discovered', label:'Discovered', color:'var(--muted)' },
+  { key:'warming', label:'Warming up', color:'var(--info)' },
+  { key:'dm_sent', label:'DM sent', color:'var(--warn)' },
+  { key:'replied', label:'Replied', color:'var(--accent)' },
+  { key:'call_booked', label:'Call booked', color:'var(--success)' },
+  { key:'call_done', label:'Call done', color:'#533ab7' },
+];
+ 
+let coaches = JSON.parse(localStorage.getItem('afp_coaches')||'[]');
+let findings = JSON.parse(localStorage.getItem('afp_findings')||'[]');
+let editingId = null;
+let selectedStage = 'discovered';
+ 
+function save(){localStorage.setItem('afp_coaches',JSON.stringify(coaches));localStorage.setItem('afp_findings',JSON.stringify(findings));}
+ 
+function today(){return new Date().toISOString().slice(0,10);}
+function addDays(d,n){const dt=new Date(d);dt.setDate(dt.getDate()+n);return dt.toISOString().slice(0,10);}
+function daysUntil(d){if(!d)return null;const diff=Math.ceil((new Date(d)-new Date(today()))/(1000*60*60*24));return diff;}
+ 
+function getDueInfo(c){
+  if(c.stage==='warming'){
+    const warmStart=c.warmStart||c.addedAt;
+    if(warmStart){const d=addDays(warmStart,4);return{date:d,label:'DM day',type:daysUntil(d)<=0?'overdue':daysUntil(d)===0?'today':'upcoming'};}
+  }
+  if(c.stage==='dm_sent'&&c.dmDate){
+    const fu1=addDays(c.dmDate,14);
+    if(!c.fu1Done)return{date:fu1,label:'Follow-up 1',type:daysUntil(fu1)<=0?'overdue':daysUntil(fu1)===0?'today':'upcoming'};
+    const fu2=addDays(c.dmDate,45);
+    if(!c.fu2Done)return{date:fu2,label:'Follow-up 2',type:daysUntil(fu2)<=0?'overdue':daysUntil(fu2)===0?'today':'upcoming'};
+  }
+  if(c.stage==='call_done'&&c.callDate){
+    const fu=addDays(c.callDate,45);
+    if(!c.postCallFuDone)return{date:fu,label:'Post-call follow-up',type:daysUntil(fu)<=0?'overdue':daysUntil(fu)===0?'today':'upcoming'};
+  }
+  return null;
+}
+ 
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['today','pipeline','findings'][i]===name));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(name==='today')renderToday();
+  if(name==='pipeline')renderPipeline();
+  if(name==='findings')renderFindings();
+}
+ 
+function renderStats(){
+  const counts={discovered:0,warming:0,dm_sent:0,replied:0,call_booked:0,call_done:0};
+  coaches.forEach(c=>counts[c.stage]=(counts[c.stage]||0)+1);
+  const overdue=coaches.filter(c=>{const d=getDueInfo(c);return d&&d.type==='overdue';}).length;
+  document.getElementById('stats-row').innerHTML=`
+    <div class="stat-card"><div class="stat-num">${coaches.length}</div><div class="stat-label">Total</div></div>
+    <div class="stat-card s-warm"><div class="stat-num">${counts.warming+counts.discovered}</div><div class="stat-label">Pre-DM</div></div>
+    <div class="stat-card s-dm"><div class="stat-num">${counts.dm_sent}</div><div class="stat-label">DM sent</div></div>
+    <div class="stat-card s-replied"><div class="stat-num">${counts.replied}</div><div class="stat-label">Replied</div></div>
+    <div class="stat-card s-call"><div class="stat-num">${counts.call_booked+counts.call_done}</div><div class="stat-label">Calls</div></div>
+    <div class="stat-card s-fu"><div class="stat-num">${overdue}</div><div class="stat-label">Overdue</div></div>
+  `;
+}
+ 
+function renderToday(){
+  renderStats();
+  const due=coaches.filter(c=>{const d=getDueInfo(c);return d&&(d.type==='overdue'||d.type==='today');}).sort((a,b)=>{const da=getDueInfo(a),db=getDueInfo(b);return daysUntil(da.date)-daysUntil(db.date);});
+  const todayEl=document.getElementById('today-list');
+  document.getElementById('today-count').textContent=`(${due.length})`;
+  if(!due.length){todayEl.innerHTML='<div style="color:var(--muted);font-size:13px;font-family:\'DM Mono\',monospace;padding:8px 0">Nothing due today</div>';return;}
+  todayEl.innerHTML=due.map(c=>{
+    const d=getDueInfo(c);
+    const overdue=d.type==='overdue';
+    return`<div class="action-card" onclick="openEditModal('${c.id}')">
+      <div class="action-info">
+        <div class="action-name">${c.name||c.handle}</div>
+        <div class="action-detail">${c.handle} · ${STAGES.find(s=>s.key===c.stage)?.label||c.stage}</div>
+      </div>
+      <span class="action-badge ${overdue?'badge-overdue':'badge-dm'}">${overdue?'Overdue — ':''}${d.label}</span>
+    </div>`;
+  }).join('');
+ 
+  const recent=document.getElementById('recent-list');
+  const sorted=[...coaches].sort((a,b)=>new Date(b.updatedAt||b.addedAt)-new Date(a.updatedAt||a.addedAt)).slice(0,8);
+  recent.innerHTML=sorted.map(c=>{
+    const d=getDueInfo(c);
+    const badge=d?`<span class="action-badge ${d.type==='overdue'?'badge-overdue':d.type==='today'?'badge-dm':'badge-followup'}">${d.label}</span>`:`<span class="action-badge" style="background:var(--faint);color:var(--muted)">${STAGES.find(s=>s.key===c.stage)?.label}</span>`;
+    return`<div class="action-card" onclick="openEditModal('${c.id}')">
+      <div class="action-info">
+        <div class="action-name">${c.name||c.handle}</div>
+        <div class="action-detail">${c.handle} · ${c.niche||c.type||'—'}</div>
+      </div>${badge}
+    </div>`;
+  }).join('');
+}
+ 
+function renderPipeline(){
+  const cols=document.getElementById('pipeline-cols');
+  cols.innerHTML=STAGES.map(s=>{
+    const list=coaches.filter(c=>c.stage===s.key);
+    const cards=list.length?list.map(c=>{
+      const d=getDueInfo(c);
+      const dueHtml=d?`<span class="pill-due ${d.type}">${d.type==='overdue'?'⚠ ':d.type==='today'?'→ ':''}${d.label}</span>`:`<span class="pill-due none">No action</span>`;
+      return`<div class="coach-pill" onclick="openEditModal('${c.id}')">
+        <div class="pill-name">${c.name||c.handle}</div>
+        <div class="pill-handle">${c.handle}</div>
+        ${dueHtml}
+      </div>`;
+    }).join(''):'<div class="empty-col">Empty</div>';
+    return`<div class="pipeline-col">
+      <div class="col-header">
+        <span class="col-title" style="color:${s.color}">${s.label}</span>
+        <span class="col-count">${list.length}</span>
+      </div>
+      <div class="col-body">${cards}</div>
+    </div>`;
+  }).join('');
+}
+ 
+function renderFindings(){
+  const el=document.getElementById('findings-list');
+  if(!findings.length){el.innerHTML='<div style="color:var(--muted);font-size:13px;font-family:\'DM Mono\',monospace;padding:1rem 0">No findings yet. Add your first one after a discovery call.</div>';return;}
+  const cats=[...new Set(findings.map(f=>f.cat))];
+  el.innerHTML=cats.map(cat=>{
+    const items=findings.filter(f=>f.cat===cat);
+    return`<div style="margin-bottom:1.5rem">
+      <div style="font-size:11px;font-weight:500;font-family:'DM Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">${cat}</div>
+      ${items.map((f,i)=>`<div class="finding-card" onclick="deleteFinding(${findings.indexOf(f)})">
+        <div class="finding-text">${f.text}</div>
+        <div class="finding-meta">From: ${f.coach||'—'} · ${f.date}</div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+ 
+function openAddModal(){
+  editingId=null;
+  selectedStage='discovered';
+  document.getElementById('modal-title').textContent='Add a coach';
+  document.getElementById('delete-btn').style.display='none';
+  ['f-name','f-handle','f-followers','f-niche','f-type','f-notes','f-call-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-lang').value='';
+  document.getElementById('f-dm-date').value='';
+  document.getElementById('f-call-date').value='';
+  document.querySelectorAll('.stage-btn').forEach(b=>{b.classList.toggle('active',b.dataset.stage==='discovered');});
+  document.getElementById('coach-modal').classList.add('show');
+}
+ 
+function openEditModal(id){
+  const c=coaches.find(x=>x.id===id);
+  if(!c)return;
+  editingId=id;selectedStage=c.stage;
+  document.getElementById('modal-title').textContent=c.name||c.handle;
+  document.getElementById('delete-btn').style.display='block';
+  document.getElementById('f-name').value=c.name||'';
+  document.getElementById('f-handle').value=c.handle||'';
+  document.getElementById('f-followers').value=c.followers||'';
+  document.getElementById('f-lang').value=c.lang||'';
+  document.getElementById('f-type').value=c.type||'';
+  document.getElementById('f-niche').value=c.niche||'';
+  document.getElementById('f-notes').value=c.notes||'';
+  document.getElementById('f-call-notes').value=c.callNotes||'';
+  document.getElementById('f-dm-date').value=c.dmDate||'';
+  document.getElementById('f-call-date').value=c.callDate||'';
+  document.querySelectorAll('.stage-btn').forEach(b=>b.classList.toggle('active',b.dataset.stage===c.stage));
+  document.getElementById('coach-modal').classList.add('show');
+}
+ 
+function setStage(s,el){selectedStage=s;document.querySelectorAll('.stage-btn').forEach(b=>b.classList.toggle('active',b===el));}
+ 
+function saveCoach(){
+  const now=new Date().toISOString();
+  const data={
+    id:editingId||('c_'+Date.now()),
+    name:document.getElementById('f-name').value.trim(),
+    handle:document.getElementById('f-handle').value.trim(),
+    followers:document.getElementById('f-followers').value.trim(),
+    lang:document.getElementById('f-lang').value,
+    type:document.getElementById('f-type').value.trim(),
+    niche:document.getElementById('f-niche').value.trim(),
+    notes:document.getElementById('f-notes').value.trim(),
+    callNotes:document.getElementById('f-call-notes').value.trim(),
+    dmDate:document.getElementById('f-dm-date').value,
+    callDate:document.getElementById('f-call-date').value,
+    stage:selectedStage,
+    updatedAt:now,
+  };
+  if(!editingId){data.addedAt=now;data.warmStart=today();coaches.push(data);}
+  else{const i=coaches.findIndex(c=>c.id===editingId);if(i>-1){data.addedAt=coaches[i].addedAt;data.warmStart=coaches[i].warmStart;coaches[i]=data;}}
+  save();closeModal('coach-modal');renderToday();
+}
+ 
+function deleteCoach(){
+  if(!editingId)return;
+  if(!confirm('Delete this coach?'))return;
+  coaches=coaches.filter(c=>c.id!==editingId);
+  save();closeModal('coach-modal');renderToday();
+}
+ 
+function openFindingModal(){
+  document.getElementById('fi-text').value='';
+  document.getElementById('fi-coach').value='';
+  document.getElementById('finding-modal').classList.add('show');
+}
+ 
+function saveFinding(){
+  const text=document.getElementById('fi-text').value.trim();
+  if(!text)return;
+  findings.push({text,coach:document.getElementById('fi-coach').value.trim(),cat:document.getElementById('fi-cat').value,date:today()});
+  save();closeModal('finding-modal');renderFindings();
+}
+ 
+function deleteFinding(i){
+  if(!confirm('Delete this finding?'))return;
+  findings.splice(i,1);save();renderFindings();
+}
+ 
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+ 
+document.querySelectorAll('.modal-backdrop').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show');});
+});
+ 
+function exportCSV(){
+  const headers=['Handle','Name','Followers','Language','Type','Niche','Stage','DM Date','Call Date','Notes','Call Notes','Added'];
+  const rows=coaches.map(c=>[c.handle,c.name,c.followers,c.lang,c.type,c.niche,c.stage,c.dmDate,c.callDate,c.notes,c.callNotes,c.addedAt].map(v=>`"${(v||'').replace(/"/g,'""')}"`).join(','));
+  const csv=[headers.join(','),...rows].join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+  a.download='afitpilot_coaches_'+today()+'.csv';a.click();
+}
+ 
+renderToday();
+</script>
+</body>
+</html>
+ 
